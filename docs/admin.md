@@ -5,7 +5,7 @@
 
 - **程式**：`apps-script/admin/Code.gs`（主程式）、`apps-script/admin/Overview.html`（總覽頁）
 - **寄信**：`apps-script/admin/notify.gs`，說明見 [admin-notify.md](admin-notify.md)
-- **新報名通知教練**：`apps-script/admin/coach.gs`，說明見本文「新報名通知負責教練」
+- **新報名通知負責教練**：`apps-script/admin/coach.gs`（Email）、`apps-script/admin/line.gs`（LINE 個人＋群組），說明見本文「新報名通知負責教練」與 [admin-line.md](admin-line.md)
 - **寄保險名冊給教練**：`apps-script/admin/insurance.gs`，說明見本文「寄保險名冊給負責教練」
 - **在總覽網頁對帳**：`apps-script/admin/reconcile.gs`，說明見本文「在總覽網頁對帳」
 - **資料**：一份新的「報名後台」試算表，加上各課程原本的表單回覆試算表（只讀不寫）
@@ -35,6 +35,7 @@
 1. 把預設的 `程式碼.gs` 內容整段換成 `apps-script/admin/Code.gs` 的全部內容。
 2. 左側「檔案」旁的 **＋ → 指令碼**，命名 `notify`，貼上 `apps-script/admin/notify.gs`。
    再 **＋ → 指令碼**，命名 `coach`，貼上 `apps-script/admin/coach.gs`；
+   再 **＋ → 指令碼**，命名 `line`，貼上 `apps-script/admin/line.gs`；
    再 **＋ → 指令碼**，命名 `insurance`，貼上 `apps-script/admin/insurance.gs`；
    再 **＋ → 指令碼**，命名 `reconcile`，貼上 `apps-script/admin/reconcile.gs`。
 3. **＋ → HTML**，命名 `Overview`（不要打 .html），貼上 `apps-script/admin/Overview.html`。
@@ -82,6 +83,7 @@
 | 負責教練Email | | 有新報名時通知誰。可填多位，用逗號或頓號分隔；留空 = 不通知 | `aidan@mtselfguide.com, claire@mtselfguide.com` |
 | 取消原因 | | 寄流團通知時用，接在信裡「由於」後面，見 admin-notify.md | 報名人數未達開課門檻 |
 | 保險名冊欄位 | | 選填。保險名冊自動找不到或找錯表單題目時才填，格式 `名冊欄位=表單題目`，用 `；` 分隔 | `身分證號=身分證字號；聯絡人=緊急聯絡人姓名` |
+| LINE通知群組ID | | 選填。新報名時除協會預設群組外，額外推播的 LINE 群組 ID（`C` 開頭 33 碼，多個用逗號分隔），見 [admin-line.md](admin-line.md) | `C0123456789abcdef…` |
 
 > **題目名稱要一字不差**，包含全形括號與空白。最保險的做法是到回覆試算表第一列直接複製。
 >
@@ -132,9 +134,10 @@
 - 信裡的「報名與收費總覽」連結＝**協會後台 → 設定總覽網址…** 存的網址；沒設定就不放連結。
   教練要打得開，Email 必須是協會網域帳號，**而且**列在「管理員」工作表。
 - 主旨改 `coach.gs` 最上面的 `COACH_SUBJECT`；每封都會副本給 `COACH_CC`（目前是 services@mtselfguide.com）。
+- **LINE 個人＋群組通知**：設定好 LINE 存取權杖後，同步到新報名時也會同步推播 LINE 摘要給「負責教練個人」（讀「管理員」工作表的 `LINE User ID` 欄）、「協會預設群組」（選單設定）與該活動的 `LINE通知群組ID`（選填），並記在「寄信紀錄」（類型 `新報名LINE通知（N 位）`）。完整設定與查 ID 工具見 [admin-line.md](admin-line.md)。
 
-> 已經在用的試算表：貼上 `coach.gs`、更新 `Code.gs` 之後，**再執行一次 `setup()`**，
-> 「活動設定」最右邊會多出「負責教練Email」欄（既有欄位不會動）。每小時同步的觸發器不用重裝。
+> 已經在用的試算表：貼上 `coach.gs`、`line.gs`、更新 `Code.gs` 之後，**再執行一次 `setup()`**，
+> 「活動設定」最右邊會補上缺少的欄位（既有欄位不會動），並會詢問 LINE API 所需的外部連線授權。每小時同步的觸發器不用重裝。
 
 ### 8. 驗收
 

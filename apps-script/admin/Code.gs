@@ -7,8 +7,8 @@
  * 這個檔案負責：
  *   setup()               → 建立「活動設定」「繳費狀態」兩張工作表與標題列（只做一次）
  *   syncRegistrations()   → 把各課程表單回覆同步進「繳費狀態」（一位報名者一列），
- *                           有新報名者時交給 coach.gs 寄信通知該活動的負責教練
- *   onOpen()              → 試算表上方的「協會後台」選單（寄信項目由 notify.gs 加入）
+ *                           有新報名者時交給 coach.gs 寄信通知負責教練、line.gs 推播 LINE（個人＋群組）
+ *   onOpen()              → 試算表上方的「協會後台」選單（寄信由 notify.gs、LINE 由 line.gs 加入）
  *   doGet()               → 報名與收費總覽網頁（Overview.html）
  *   getOverview()         → 給總覽網頁用的資料（先同步、再加總）
  *   assertAdmin_()        → 不在「管理員」名單就丟錯（notify.gs、insurance.gs、reconcile.gs 也會呼叫）
@@ -47,10 +47,10 @@ var EVENT_HEADERS = [
   '姓名欄', 'Email欄', '電話欄', '後五碼欄',
   '名額', 'LINE群組連結', '行前通知寄出時間', '狀態',
   '成團人數', '報名截止', '方案欄', '方案價格', '負責教練Email', '取消原因',
-  '保險名冊欄位'
+  '保險名冊欄位', 'LINE通知群組ID'
 ];
 
-var ADMIN_HEADERS = ['Email', '備註'];
+var ADMIN_HEADERS = ['Email', '備註', 'LINE User ID'];
 
 var PAYMENT_HEADERS = [
   '活動ID', '報名鍵', '姓名', 'Email', '應繳金額', '已入帳', '帳號後五碼',
@@ -125,6 +125,10 @@ function onOpen() {
     menu.addSeparator();
     addNotifyMenuItems_(menu);
   }
+  if (typeof addLineMenuItems_ === 'function') {
+    menu.addSeparator();
+    addLineMenuItems_(menu);
+  }
   menu.addToUi();
 }
 
@@ -133,6 +137,7 @@ function menuSync() {
   var r = syncRegistrations();
   var lines = ['新增 ' + r.added + ' 位報名者，更新 ' + r.updated + ' 位。'];
   if (r.coachMails) lines.push('已寄 ' + r.coachMails + ' 封新報名通知給負責教練。');
+  if (r.lineSent) lines.push('已發送 ' + r.lineSent + ' 則新報名 LINE 通知。');
   if (r.errors.length) {
     lines.push('');
     lines.push('有問題的活動：');
@@ -281,7 +286,7 @@ function readAdminEmails_() {
  */
 function syncRegistrations() {
   var lock = LockService.getDocumentLock();
-  if (!lock.tryLock(30000)) return { added: 0, updated: 0, errors: ['別人正在同步，請稍後再試'] };
+  if (!lock.tryLock(30000)) return { added: 0, updated: 0, errors: ['別人正在同步，請稍後再試'], coachMails: 0, lineSent: 0 };
   try {
     var events = readEvents_().filter(function (e) { return e.status !== EVENT_STATUS_CLOSED && e.sourceId; });
     var pay = readPayments_();
@@ -342,7 +347,13 @@ function syncRegistrations() {
       coachMails = cr.sent;
       cr.errors.forEach(function (e) { errors.push(e); });
     }
-    return { added: added.length, updated: updated, errors: errors, coachMails: coachMails };
+    var lineSent = 0;
+    if (fresh.length && typeof notifyLineOfNewRegistrations_ === 'function') {
+      var lr = notifyLineOfNewRegistrations_(fresh, pay.rows);
+      lineSent = lr.sent;
+      lr.errors.forEach(function (e) { errors.push(e); });
+    }
+    return { added: added.length, updated: updated, errors: errors, coachMails: coachMails, lineSent: lineSent };
   } finally {
     lock.releaseLock();
   }
@@ -544,7 +555,10 @@ function readEvents_() {
       planPrices: parsePlanPrices_(v(r, '方案價格')),
       coachEmails: String(v(r, '負責教練Email')).split(/[\s,，;；、]+/)
         .map(function (s) { return s.trim(); })
-        .filter(function (s) { return s.indexOf('@') !== -1; })
+        .filter(function (s) { return s.indexOf('@') !== -1; }),
+      lineGroupIds: String(v(r, 'LINE通知群組ID')).split(/[\s,，;；、]+/)
+        .map(function (s) { return s.trim(); })
+        .filter(function (s) { return s; })
     };
   }).filter(function (e) { return e.id; });
 }
